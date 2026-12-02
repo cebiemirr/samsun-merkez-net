@@ -156,12 +156,16 @@ export default function Page() {
   const alerts = useMemo(() => {
     if (!current || !daily) return [];
     const items: { title: string; detail: string; level: "warning" | "info" }[] = [];
-    if (current.wind_gusts_10m >= 60) items.push({ title: "Kuvvetli rüzgâr", detail: "Rüzgâr hamlesi " + Math.round(current.wind_gusts_10m) + " km/sa seviyesinde.", level: "warning" });
-    if (current.snowfall > 0 || (daily.snowfall_sum?.[0] ?? 0) > 0) items.push({ title: "Kar yağışı sinyali", detail: "Tahminde kar yağışı görülüyor. Yola çıkmadan önce güncel koşulları kontrol edin.", level: "warning" });
-    if (current.temperature_2m <= 1) items.push({ title: "Don ve buzlanma riski", detail: "Sıcaklık sıfıra yakın veya altında. Özellikle köprü ve yüksek kesimlerde dikkatli olun.", level: "warning" });
-    if ((daily.precipitation_probability_max?.[0] ?? 0) >= 70) items.push({ title: "Yağış olasılığı yüksek", detail: "Bugün için yağış olasılığı %" + daily.precipitation_probability_max[0] + ".", level: "info" });
+    const next12Snow = hourly?.snowfall?.slice(startIndex, startIndex + 12).reduce((sum, value) => sum + (value || 0), 0) ?? 0;
+    const next12RainChance = hourly?.precipitation_probability?.slice(startIndex, startIndex + 12) ?? [];
+    const maxNext12RainChance = next12RainChance.length ? Math.max(...next12RainChance) : 0;
+    if (current.wind_gusts_10m >= 60) items.push({ title: "Kuvvetli rüzgâr", detail: district + " için rüzgâr hamlesi " + Math.round(current.wind_gusts_10m) + " km/sa seviyesinde.", level: "warning" });
+    if (next12Snow >= 0.2 || current.snowfall > 0) items.push({ title: "Kar yağışı bekleniyor", detail: district + " için önümüzdeki 12 saatte yaklaşık " + Math.max(next12Snow, current.snowfall).toFixed(1) + " cm kar tahmini var.", level: "warning" });
+    else if ((daily.snowfall_sum?.[0] ?? 0) > 0) items.push({ title: "Bugün kar ihtimali", detail: district + " için günlük model tahmini " + daily.snowfall_sum[0].toFixed(1) + " cm kar gösteriyor; saatlik yağış zamanı değişebilir.", level: "info" });
+    if (current.temperature_2m <= 1) items.push({ title: "Don ve buzlanma riski", detail: district + " için sıcaklık sıfıra yakın veya altında. Özellikle köprü ve yüksek kesimlerde dikkatli olun.", level: "warning" });
+    if (maxNext12RainChance >= 70) items.push({ title: "Yağış olasılığı yüksek", detail: district + " için önümüzdeki 12 saatte yağış olasılığı en fazla %" + maxNext12RainChance + ".", level: "info" });
     return items;
-  }, [current, daily]);
+  }, [current, daily, hourly, startIndex, district]);
 
   return (
     <main style={{ minHeight: "100vh", color: "#edf5ff", background: emergency ? "#090d15" : "radial-gradient(ellipse at 50% -15%, #173e70 0%, #0b1930 43%, #07111f 100%)", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", padding: "28px 16px 52px" }}>

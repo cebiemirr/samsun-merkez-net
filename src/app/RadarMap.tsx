@@ -233,16 +233,12 @@ export default function RadarMap() {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
       const hasSnow = amount >= 0.1;
       const color = amount >= 10 ? "#f97316" : amount >= 5 ? "#facc15" : amount >= 3 ? "#22c55e" : amount >= 1 ? "#06b6d4" : hasSnow ? "#38bdf8" : "#94a3b8";
-      const circle = window.L.circle([place.lat, place.lon], {
-        radius: 19000,
-        color, weight: hasSnow ? 2 : 1, fillColor: color,
-        fillOpacity: hasSnow ? Math.min(0.72, 0.42 + amount * 0.025) : 0.12,
-      });
-      circle.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
-      group.addLayer(circle);
-      group.addLayer(window.L.circleMarker([place.lat, place.lon], {
+      const marker = window.L.circleMarker([place.lat, place.lon], {
         radius: hasSnow ? 8 : 6, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: 1,
-      }).bindTooltip(place.name + ": " + amount.toFixed(1) + " cm"));
+      });
+      marker.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
+      marker.bindTooltip(place.name + ": " + amount.toFixed(1) + " cm");
+      group.addLayer(marker);
     });
     if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
     snowLayerRef.current = group.addTo(mapRef.current);

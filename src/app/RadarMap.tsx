@@ -255,7 +255,7 @@ export default function RadarMap() {
         <div style={{ color: "#7189a8", fontSize: 10, marginTop: 12, lineHeight: 1.5 }}>
           Harita: OpenStreetMap · Yağış radarı: <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer" style={{ color: "#79caff" }}>RainViewer</a>. Radar kareleri geçmiş gözlemlerdir; kısa vadeli yağış tahmini değildir.
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -160,21 +160,22 @@ export default function RadarMap() {
     let cancelled = false;
     const loadSnow = async () => {
       try {
-        const params = new URLSearchParams({
-          latitude: places.map(p => p.lat).join(","),
-          longitude: places.map(p => p.lon).join(","),
-          hourly: "snowfall",
-          forecast_days: "2",
-          timezone: "Europe/Istanbul",
-        });
-        const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { cache: "no-store" });
-        if (!response.ok) throw new Error("Kar tahmini şu anda alınamıyor.");
-        const result = await response.json() as SnowForecast[] | SnowForecast;
+        const results = await Promise.all(places.map(async place => {
+          const params = new URLSearchParams({
+            latitude: String(place.lat),
+            longitude: String(place.lon),
+            hourly: "snowfall",
+            forecast_hours: "48",
+            timezone: "Europe/Istanbul",
+          });
+          const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { cache: "no-store" });
+          if (!response.ok) throw new Error(place.name + " kar tahmini alınamadı (HTTP " + response.status + ").");
+          return await response.json() as SnowForecast;
+        }));
         if (cancelled) return;
-        const results = Array.isArray(result) ? result : [result];
         const times = results[0]?.hourly?.time ?? [];
         const values = results.map(item => item.hourly?.snowfall ?? []);
-        if (!times.length || !values.length) throw new Error("Saatlik kar tahmini bulunamadı.");
+        if (!times.length || values.length !== places.length || values.some(row => row.length !== times.length)) throw new Error("Saatlik kar tahmini eksik geldi. Lütfen yeniden dene.");
         setSnowTimes(times);
         setSnowValues(values);
         setSnowPosition(0);
@@ -203,7 +204,7 @@ export default function RadarMap() {
     const group = window.L.layerGroup();
     places.forEach((place, index) => {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
-      const color = amount >= 1 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#7e9bb5";
+      const color = amount >= 1 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#a7b6c8";
       const circle = window.L.circle([place.lat, place.lon], {
         radius: Math.max(400, Math.min(2600, 450 + amount * 1500)),
         color, weight: 2, fillColor: color, fillOpacity: amount > 0 ? 0.36 : 0.07,
@@ -255,7 +256,7 @@ export default function RadarMap() {
           <strong>{snowUpdatedAt ? "Tahmin verisi alındı" : "Tahmin verisi bekleniyor"}</strong>
           <span style={{ marginLeft: "auto", color: "#83bce8" }}>{snowUpdatedAt ? new Date(snowUpdatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
         </div>
-        {snowStatus}<br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
+        {snowStatus}<br/><strong>{snowValues.every(row => (row[snowPosition] ?? 0) <= 0) ? "Bu saatte ilçelerde kar yağışı beklenmiyor." : "Saatlik kar yağışı tahmini mevcut."}</strong><br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
         <input aria-label="Kar tahmini zaman çizelgesi" type="range" min={0} max={Math.max(0, snowTimes.length - 1)} value={Math.min(snowPosition, Math.max(0, snowTimes.length - 1))} onChange={e => { setPlaying(false); setSnowPosition(Number(e.target.value)); }} disabled={!snowTimes.length} style={{ width: "100%", accentColor: "#8bdcff", marginTop: 12 }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
           <span>{snowTimes[0]?.slice(11,16) ?? "—"}</span><span>1 saatlik tahmin adımları</span><span>{snowTimes[snowTimes.length - 1]?.slice(11,16) ?? "—"}</span>

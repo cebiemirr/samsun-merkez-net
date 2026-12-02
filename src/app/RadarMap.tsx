@@ -18,10 +18,14 @@ function clock(time: number) {
 export default function RadarMap() {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-  const layerRef = useRef<any>(null);\n  const snowLayerRef = useRef<any>(null);
+  const layerRef = useRef<any>(null);
+  const snowLayerRef = useRef<any>(null);
   const framesRef = useRef<RadarFrame[]>([]);
   const hostRef = useRef("");
-  const [frames, setFrames] = useState<RadarFrame[]>([]);\n  const [mode, setMode] = useState<RadarMode>("rain");\n  const [snowStatus, setSnowStatus] = useState("Kar tahmin verisi yükleniyor…");
+  const [frames, setFrames] = useState<RadarFrame[]>([]);
+  const [mode, setMode] = useState<RadarMode>("rain");
+  const [snowStatus, setSnowStatus] = useState("Kar tahmin verisi yükleniyor…");
+  const [snowUpdatedAt, setSnowUpdatedAt] = useState<number | null>(null);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [status, setStatus] = useState("Radar görüntüleri yükleniyor…");
@@ -185,7 +189,7 @@ export default function RadarMap() {
         if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
         snowLayerRef.current = group.addTo(mapRef.current);
         setSnowStatus("İlçe bazlı kar tahmini · Bugün");
-        setStamp(new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }));
+        setSnowUpdatedAt(Date.now());
       } catch (error) {
         if (!cancelled) setSnowStatus(error instanceof Error ? error.message : "Kar tahmini alınamadı.");
       }
@@ -193,7 +197,11 @@ export default function RadarMap() {
     loadSnow();
     return () => { cancelled = true; };
   }, [mode]);
-\n  const step = (delta: number) => {
+
+  const latestRadarTime = frames.length ? frames[frames.length - 1].time * 1000 : 0;
+  const radarAgeMinutes = latestRadarTime ? Math.max(0, Math.round((Date.now() - latestRadarTime) / 60000)) : null;
+  const radarHealth = radarAgeMinutes === null ? "unavailable" : radarAgeMinutes <= 20 ? "fresh" : radarAgeMinutes <= 40 ? "delayed" : "stale";
+  const step = (delta: number) => {
     setPlaying(false);
     setPosition((p) => Math.max(0, Math.min(frames.length - 1, p + delta)));
   };
@@ -214,10 +222,24 @@ export default function RadarMap() {
           <button onClick={() => mapRef.current?.setView([41.2867, 36.33], 8)} style={mapButton}>Samsun geneli</button>
         </div>
       </div>
-      {mode === "snow" ? <div style={{ padding: 14, background: "rgba(8,20,36,.98)", color: "#b9d5ed", fontSize: 12, lineHeight: 1.6 }}>{snowStatus}<br/>Bu katman radar ölçümü değil, Open-Meteo modelinden alınan ilçe bazlı günlük kar tahminidir. Haritadaki halkalar tahmini miktarı temsil eder.</div> : <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
+      {mode === "snow" ? <div style={{ padding: 14, background: "rgba(8,20,36,.98)", color: "#b9d5ed", fontSize: 12, lineHeight: 1.6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <span style={{ width: 9, height: 9, borderRadius: 99, background: snowUpdatedAt ? "#42d392" : "#e4ae50", display: "inline-block" }} />
+          <strong>{snowUpdatedAt ? "Tahmin verisi alındı" : "Tahmin verisi bekleniyor"}</strong>
+          <span style={{ marginLeft: "auto", color: "#83bce8" }}>{snowUpdatedAt ? new Date(snowUpdatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
+        </div>
+        {snowStatus}<br/>Bu katman radar ölçümü değil, Open-Meteo modelinden alınan ilçe bazlı günlük kar tahminidir. Haritadaki halkalar tahmini miktarı temsil eder.
+      </div> : <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ color: "#dcecff", fontSize: 13, fontWeight: 750 }}>{status}</div>
           <div style={{ color: "#83bce8", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{stamp || "--:--"}</div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10, fontSize: 11 }}>
+          <span style={{ width: 9, height: 9, borderRadius: 99, background: radarHealth === "fresh" ? "#42d392" : radarHealth === "delayed" ? "#e4ae50" : "#ef6262", display: "inline-block" }} />
+          <strong style={{ color: radarHealth === "fresh" ? "#72e0ae" : radarHealth === "delayed" ? "#f0c36e" : "#ff8d8d" }}>
+            {radarHealth === "fresh" ? "Veri güncel" : radarHealth === "delayed" ? "Veri gecikmiş" : "Güncel radar verisi yok"}
+          </strong>
+          <span style={{ color: "#8299b6", marginLeft: "auto" }}>{radarAgeMinutes === null ? "—" : radarAgeMinutes + " dk önce"}</span>
         </div>
         <input aria-label="Radar zaman çizelgesi" type="range" min={0} max={Math.max(0, frames.length - 1)} value={Math.min(position, Math.max(0, frames.length - 1))} onChange={(e) => { setPlaying(false); setPosition(Number(e.target.value)); }} disabled={!frames.length} style={{ width: "100%", accentColor: "#48b8ff" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 12 }}>

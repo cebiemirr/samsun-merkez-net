@@ -232,7 +232,7 @@ export default function RadarMap() {
     places.forEach((place, index) => {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
       const hasSnow = amount > 0.05;
-      const color = amount >= 1 ? "#27b8ff" : hasSnow ? "#8bdcff" : "#8fa6bd";
+      const color = amount >= 3 ? "#1769c2" : amount >= 1 ? "#27b8ff" : hasSnow ? "#8bdcff" : "#8fa6bd";
       const circle = window.L.circle([place.lat, place.lon], {
         radius: 12500,
         color, weight: hasSnow ? 2.5 : 1.5, fillColor: color,
@@ -285,7 +285,14 @@ export default function RadarMap() {
           <strong>{snowUpdatedAt ? "Tahmin verisi alındı" : "Tahmin verisi bekleniyor"}</strong>
           <span style={{ marginLeft: "auto", color: "#83bce8" }}>{snowUpdatedAt ? new Date(snowUpdatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
         </div>
-        {snowStatus}<br/><strong>{snowValues.every(row => (row[snowPosition] ?? 0) <= 0) ? "Bu saatte ilçelerde kar yağışı beklenmiyor." : "Saatlik kar yağışı tahmini mevcut."}</strong><br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Harita renkleri: mavi = kar tahmini, gri = bu saatte kar beklenmiyor. Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
+        {snowStatus}<br/><strong>{snowValues.every(row => (row[snowPosition] ?? 0) <= 0) ? "Bu saatte ilçelerde kar yağışı beklenmiyor." : "Saatlik kar yağışı tahmini mevcut."}</strong><br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong>
+        <div style={{ marginTop: 12, padding: 11, borderRadius: 10, background: "rgba(255,255,255,.045)", border: "1px solid rgba(148,181,220,.18)" }}>
+          <strong style={{ display: "block", color: "#e5f2ff", marginBottom: 9 }}>Kar tahmini renk skalası · cm/saat</strong>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+            {[{ color: "#8fa6bd", label: "Gri", detail: "Kar beklenmiyor" }, { color: "#8bdcff", label: "Açık mavi", detail: "0,1–0,9 cm/saat" }, { color: "#27b8ff", label: "Mavi", detail: "1–2,9 cm/saat" }, { color: "#1769c2", label: "Koyu mavi", detail: "3 cm/saat ve üzeri" }].map(item => <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}><span style={{ width: 13, height: 13, flex: "0 0 13px", borderRadius: 4, background: item.color, border: "1px solid rgba(255,255,255,.55)" }} /><span><strong style={{ color: "#e5f2ff" }}>{item.label}</strong><br/>{item.detail}</span></div>)}
+          </div>
+        </div>
+        <div style={{ marginTop: 9, color: "#91a9c2" }}>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.</div>
         <input aria-label="Kar tahmini zaman çizelgesi" type="range" min={0} max={Math.max(0, snowTimes.length - 1)} value={Math.min(snowPosition, Math.max(0, snowTimes.length - 1))} onChange={e => { setPlaying(false); setSnowPosition(Number(e.target.value)); }} disabled={!snowTimes.length} style={{ width: "100%", accentColor: "#8bdcff", marginTop: 12 }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
           <span>{snowTimes[0]?.slice(11,16) ?? "—"}</span><span>1 saatlik tahmin adımları</span><span>{snowTimes[snowTimes.length - 1]?.slice(11,16) ?? "—"}</span>

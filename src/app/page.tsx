@@ -77,6 +77,23 @@ const panel: React.CSSProperties = {
 };
 const muted: React.CSSProperties = { color: "#91a6c4" };
 
+
+type SnowPlace = { province: string; place: string; latitude: number; longitude: number };
+type SnowPlaceResult = SnowPlace & { depthCm: number; next24Cm: number; updated: string };
+
+const snowPlaces: SnowPlace[] = [
+  { province: "Erzurum", place: "Palandöken", latitude: 39.856, longitude: 41.281 },
+  { province: "Kars", place: "Sarıkamış", latitude: 40.327, longitude: 42.587 },
+  { province: "Ardahan", place: "Yalnızçam", latitude: 41.104, longitude: 42.755 },
+  { province: "Bolu", place: "Kartalkaya", latitude: 40.602, longitude: 31.799 },
+  { province: "Kayseri", place: "Erciyes", latitude: 38.531, longitude: 35.449 },
+  { province: "Kastamonu", place: "Ilgaz", latitude: 41.002, longitude: 33.754 },
+  { province: "Bitlis", place: "Merkez", latitude: 38.401, longitude: 42.109 },
+  { province: "Hakkâri", place: "Merkez", latitude: 37.574, longitude: 43.740 },
+  { province: "Sivas", place: "Yıldız Dağı", latitude: 39.870, longitude: 36.985 },
+  { province: "Rize", place: "Ovit", latitude: 40.704, longitude: 40.786 },
+];
+
 export default function Page() {
   const [district, setDistrict] = useState("İlkadım");
   const [forecast, setForecast] = useState<Forecast | null>(null);
@@ -87,8 +104,49 @@ export default function Page() {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [emergency, setEmergency] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [snowPlacesData, setSnowPlacesData] = useState<SnowPlaceResult[]>([]);
+  const [snowPlacesLoading, setSnowPlacesLoading] = useState(true);
+  const [snowPlacesError, setSnowPlacesError] = useState("");
+
 
   const selected = districts.find((item) => item.name === district) ?? districts[0];
+
+  useEffect(() => {
+    let active = true;
+    const loadSnowPlaces = async () => {
+      try {
+        setSnowPlacesLoading(true);
+        setSnowPlacesError("");
+        const results = await Promise.all(snowPlaces.map(async (place) => {
+          const params = new URLSearchParams({
+            latitude: String(place.latitude),
+            longitude: String(place.longitude),
+            hourly: "snow_depth,snowfall",
+            forecast_hours: "48",
+            timezone: "Europe/Istanbul",
+          });
+          const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { cache: "no-store" });
+          if (!response.ok) throw new Error(place.province + " verisi alınamadı.");
+          const data = await response.json() as { hourly?: { time: string[]; snow_depth: number[]; snowfall: number[] } };
+          if (!data.hourly?.time?.length) throw new Error(place.province + " kar verisi eksik.");
+          const now = new Date();
+          const index = Math.max(0, data.hourly.time.findIndex((time) => new Date(time) >= now));
+          const depth = data.hourly.snow_depth[index] ?? 0;
+          const next24 = data.hourly.snowfall.slice(index, index + 24).reduce((sum, value) => sum + (value || 0), 0);
+          return { ...place, depthCm: Math.max(0, depth * 100), next24Cm: Math.max(0, next24), updated: data.hourly.time[index] ?? "" };
+        }));
+        if (active) setSnowPlacesData(results.sort((a, b) => b.depthCm - a.depthCm || b.next24Cm - a.next24Cm));
+      } catch (error) {
+        if (active) setSnowPlacesError(error instanceof Error ? error.message : "Kar kalınlığı verileri alınamadı.");
+      } finally {
+        if (active) setSnowPlacesLoading(false);
+      }
+    };
+    loadSnowPlaces();
+    const interval = window.setInterval(loadSnowPlaces, 30 * 60 * 1000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -204,6 +262,27 @@ export default function Page() {
         {daily && <section style={{ ...panel, marginBottom: 18 }}><h2 style={{ fontSize: 18, margin: "0 0 16px" }}>7 günlük tahmin</h2><div style={{ display: "grid", gap: 2 }}>{daily.time.map((date, i) => <div key={date} style={{ display: "grid", gridTemplateColumns: "minmax(68px,1fr) 34px minmax(58px,1fr) minmax(62px,1fr) minmax(55px,.9fr)", alignItems: "center", gap: 6, padding: "12px 2px", borderBottom: "1px solid rgba(255,255,255,.07)" }}><div><strong style={{ fontSize: 12 }}>{i === 0 ? "Bugün" : dayName(date)}</strong><div style={{ ...muted, fontSize: 10, marginTop: 3 }}>{dateLabel(date)}</div></div><span style={{ fontSize: 20 }}>{weatherIcon(daily.weather_code[i])}</span><span style={{ ...muted, fontSize: 11 }}>{weatherLabel(daily.weather_code[i])}</span><span style={{ fontSize: 12, textAlign: "right", whiteSpace: "nowrap" }}>{Math.round(daily.temperature_2m_max[i])}° <span style={muted}>/ {Math.round(daily.temperature_2m_min[i])}°</span></span><span style={{ color: "#79caff", fontSize: 11, textAlign: "right", whiteSpace: "nowrap" }}>💧 %{daily.precipitation_probability_max[i] ?? 0}</span></div>)}</div></section>}
 
         {daily && <section style={{ ...panel, marginBottom: 18 }}><h2 style={{ fontSize: 18, margin: "0 0 14px" }}>❄️ Kar takip merkezi</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>{daily.time.slice(0, 3).map((date, i) => <div key={date} style={{ background: "rgba(106,184,233,.09)", borderRadius: 14, padding: 15 }}><div style={muted}>{i === 0 ? "Bugün" : dayName(date)}</div><div style={{ fontSize: 25, fontWeight: 800, marginTop: 8 }}>{daily.snowfall_sum[i] ?? 0} <span style={{ fontSize: 13, fontWeight: 500 }}>cm</span></div><div style={{ ...muted, fontSize: 12 }}>Tahmini kar yağışı</div></div>)}</div><p style={{ ...muted, fontSize: 12, lineHeight: 1.6, marginBottom: 0 }}>Kar tahmini atmosferik model verisidir. Yerdeki gerçek kar kalınlığı, rakım ve yerel koşullara göre farklılık gösterebilir.</p></section>}
+
+        <section style={{ ...panel, marginBottom: 18, padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+            <div><h2 style={{ fontSize: 17, margin: 0 }}>🏔️ Türkiye’nin en karlı noktaları</h2><div style={{ ...muted, fontSize: 11, marginTop: 4 }}>Seçili yüksek rakımlı bölgeler · Canlı model verisi</div></div>
+            <span style={{ color: "#9bdcff", fontSize: 10, fontWeight: 750 }}>30 DK’DA GÜNCELLENİR</span>
+          </div>
+          {snowPlacesLoading && !snowPlacesData.length ? <p style={{ ...muted, fontSize: 12 }}>Kar kalınlıkları yükleniyor…</p> : null}
+          {snowPlacesError && <p style={{ color: "#ffb1b1", fontSize: 12 }}>{snowPlacesError}</p>}
+          {snowPlacesData.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8, marginTop: 12 }}>
+            {snowPlacesData.slice(0, 10).map((item, index) => <div key={item.province} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 9px", borderRadius: 12, background: "rgba(255,255,255,.045)", border: "1px solid rgba(148,181,220,.1)" }}>
+              <div style={{ width: 22, height: 22, flex: "0 0 22px", display: "grid", placeItems: "center", borderRadius: 7, background: index < 3 ? "rgba(56,189,248,.18)" : "rgba(255,255,255,.07)", color: index < 3 ? "#9bdcff" : "#b9cce0", fontSize: 11, fontWeight: 800 }}>{index + 1}</div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <strong style={{ display: "block", fontSize: 12 }}>{item.province}</strong>
+                <div style={{ ...muted, fontSize: 10 }}>{item.place}</div>
+                <div style={{ color: "#d9f1ff", fontSize: 11, marginTop: 4 }}>❄ {item.depthCm.toFixed(0)} cm yerde</div>
+                <div style={{ color: "#83caff", fontSize: 10, marginTop: 2 }}>24 saatte +{item.next24Cm.toFixed(1)} cm</div>
+              </div>
+            </div>)}
+          </div>}
+          <p style={{ ...muted, fontSize: 10, lineHeight: 1.5, margin: "11px 0 0" }}>Sıralama, seçilen dağ ve yüksek rakımlı noktalar için modelin tahmin ettiği kar örtüsüne göredir; resmî il geneli ölçümü değildir. Kar kalınlığı Open-Meteo tarafından tahmin edilir.</p>
+        </section>
 
         <section style={{ ...panel, marginBottom: 18 }}>
           <div style={{ marginBottom: 14 }}>

@@ -49,8 +49,8 @@ export default function Page() {
         <p>Yükleniyor…</p>
       ) : (
         <div style={{ fontSize: 18 }}>
-          <p>🌡️ Sıcaklık: {data.hourly.temperature_2m[0]}°C</p>
-          <p>🌧️ Yağış: {data.hourly.precipitation[0]} mm</p>
+          <p>🌡️ Sıcaklık: {data?.hourly?.temperature_2m?.[0] ?? "Veri yok"}°C</p>
+<p>🌧️ Yağış: {data?.hourly?.precipitation?.[0] ?? "Veri yok"} mm</p>
         </div>
       )}
 

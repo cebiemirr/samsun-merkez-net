@@ -163,8 +163,8 @@ export default function RadarMap() {
         const params = new URLSearchParams({
           latitude: places.map(p => p.lat).join(","),
           longitude: places.map(p => p.lon).join(","),
-          daily: "snowfall_sum",
-          forecast_days: "1",
+          hourly: "snowfall",
+          forecast_days: "2",
           timezone: "Europe/Istanbul",
         });
         const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { cache: "no-store" });

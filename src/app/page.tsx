@@ -75,6 +75,7 @@ export default function Page() {
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [emergency, setEmergency] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const selected = districts.find((item) => item.name === district) ?? districts[0];
 
@@ -111,7 +112,7 @@ export default function Page() {
     load();
     const interval = window.setInterval(load, 15 * 60 * 1000);
     return () => { active = false; controller.abort(); window.clearInterval(interval); };
-  }, [selected.latitude, selected.longitude]);
+  }, [selected.latitude, selected.longitude, refreshToken]);
 
   const current = forecast?.current;
   const hourly = forecast?.hourly;
@@ -151,7 +152,7 @@ export default function Page() {
             <select value={district} onChange={(event) => setDistrict(event.target.value)} aria-label="İlçe seç" style={{ color: "#eef6ff", background: "#102b4b", border: "1px solid #41658c", borderRadius: 12, padding: "12px 14px", fontSize: 14, outline: "none" }}>{districts.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select>
           </div>
           {loading && !forecast ? <p style={{ ...muted, marginTop: 28 }}>Hava durumu verileri yükleniyor…</p> : null}
-          {error && <div role="alert" style={{ marginTop: 18, padding: 14, borderRadius: 12, background: "rgba(190,65,65,.18)", color: "#ffb1b1" }}>{error} <button onClick={() => setDistrict((value) => value)} style={{ marginLeft: 8, color: "#fff", background: "transparent", border: 0, textDecoration: "underline", cursor: "pointer" }}>Tekrar dene</button></div>}
+          {error && <div role="alert" style={{ marginTop: 18, padding: 14, borderRadius: 12, background: "rgba(190,65,65,.18)", color: "#ffb1b1" }}>{error} <button onClick={() => setRefreshToken((value) => value + 1)} style={{ marginLeft: 8, color: "#fff", background: "transparent", border: 0, textDecoration: "underline", cursor: "pointer" }}>Tekrar dene</button></div>}
           {current && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 18, alignItems: "center", marginTop: 28 }}>
             <div><div style={{ fontSize: 54, lineHeight: 1 }}>{weatherIcon(current.weather_code)}</div><div style={{ fontSize: 58, fontWeight: 300, letterSpacing: -3, marginTop: 8 }}>{Math.round(current.temperature_2m)}°</div><div style={{ fontSize: 17, fontWeight: 700 }}>{weatherLabel(current.weather_code)}</div><div style={{ ...muted, fontSize: 13, marginTop: 5 }}>Hissedilen {Math.round(current.apparent_temperature)}°C</div></div>
             {[["💧","Nem",current.relative_humidity_2m + "%"],["🌧️","Yağış",current.precipitation + " mm"],["💨","Rüzgâr",Math.round(current.wind_speed_10m) + " km/sa"],["🌬️","Hamle",Math.round(current.wind_gusts_10m) + " km/sa"]].map(([icon,label,value]) => <div key={label} style={{ padding: 15, borderRadius: 16, background: "rgba(5,19,38,.3)" }}><div style={{ fontSize: 20 }}>{icon}</div><div style={{ ...muted, fontSize: 12, marginTop: 10 }}>{label}</div><div style={{ fontSize: 20, fontWeight: 750, marginTop: 3 }}>{value}</div></div>)}

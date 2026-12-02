@@ -22,6 +22,11 @@ type Forecast = {
   };
 };
 
+type ModelForecast = {
+  current?: { temperature_2m: number; apparent_temperature: number; weather_code: number; wind_speed_10m: number };
+  daily?: { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_sum: number[]; snowfall_sum: number[]; precipitation_probability_max: number[]; weather_code: number[] };
+};
+
 const districts: District[] = [
   { name: "İlkadım", latitude: 41.2867, longitude: 36.33 },
   { name: "Atakum", latitude: 41.3378, longitude: 36.2629 },
@@ -74,6 +79,8 @@ const muted: React.CSSProperties = { color: "#91a6c4" };
 export default function Page() {
   const [district, setDistrict] = useState("İlkadım");
   const [forecast, setForecast] = useState<Forecast | null>(null);
+  const [ecmwf, setEcmwf] = useState<ModelForecast | null>(null);
+  const [ecmwfError, setEcmwfError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -113,8 +120,27 @@ export default function Page() {
       }
     };
     load();
+    const loadEcmwf = async () => {
+      try {
+        setEcmwfError("");
+        const modelParams = new URLSearchParams({
+          latitude: String(selected.latitude), longitude: String(selected.longitude),
+          current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
+          daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum",
+          forecast_days: "7", timezone: "Europe/Istanbul",
+        });
+        const modelResponse = await fetch("https://api.open-meteo.com/v1/ecmwf?" + modelParams.toString(), { signal: controller.signal, cache: "no-store" });
+        if (!modelResponse.ok) throw new Error("ECMWF model verisi şu anda alınamıyor.");
+        const modelData = (await modelResponse.json()) as ModelForecast;
+        if (active) setEcmwf(modelData);
+      } catch (err) {
+        if (active && !(err instanceof Error && err.name === "AbortError")) setEcmwfError(err instanceof Error ? err.message : "ECMWF verisi alınamadı.");
+      }
+    };
+    loadEcmwf();
     const interval = window.setInterval(load, 15 * 60 * 1000);
-    return () => { active = false; controller.abort(); window.clearInterval(interval); };
+    const modelInterval = window.setInterval(loadEcmwf, 60 * 60 * 1000);
+    return () => { active = false; controller.abort(); window.clearInterval(interval); window.clearInterval(modelInterval); };
   }, [selected.latitude, selected.longitude, refreshToken]);
 
   const current = forecast?.current;
@@ -166,6 +192,9 @@ export default function Page() {
         {alerts.length > 0 && <section style={{ ...panel, marginBottom: 18 }}><h2 style={{ fontSize: 18, margin: "0 0 14px" }}>⚠️ Hava koşulu uyarıları</h2><div style={{ display: "grid", gap: 10 }}>{alerts.map((item) => <div key={item.title} style={{ padding: 14, borderRadius: 13, background: item.level === "warning" ? "rgba(194,111,38,.14)" : "rgba(52,133,194,.14)", border: "1px solid " + (item.level === "warning" ? "rgba(232,165,84,.25)" : "rgba(89,170,226,.2)") }}><strong>{item.title}</strong><div style={{ ...muted, fontSize: 13, marginTop: 4 }}>{item.detail}</div></div>)}</div><p style={{ ...muted, fontSize: 11, margin: "13px 0 0" }}>Otomatik tahmin göstergeleridir; resmî meteorolojik uyarı yerine geçmez.</p></section>}
 
         {hourly && <section style={{ ...panel, marginBottom: 18 }}><div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 16 }}><h2 style={{ fontSize: 18, margin: 0 }}>⏱️ Saatlik tahmin</h2><span style={{ ...muted, fontSize: 11 }}>Önümüzdeki 24 saat · yana kaydır</span></div><div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8, WebkitOverflowScrolling: "touch" }}>{hourly.time.slice(startIndex, startIndex + 24).map((time, index) => { const i = startIndex + index; return <div key={time} style={{ minWidth: 82, textAlign: "center", padding: "13px 8px", borderRadius: 14, background: "rgba(255,255,255,.045)" }}><div style={{ ...muted, fontSize: 12 }}>{index === 0 ? "Şimdi" : hourLabel(time)}</div><div style={{ fontSize: 24, margin: "12px 0" }}>{weatherIcon(hourly.weather_code[i])}</div><strong style={{ fontSize: 17 }}>{Math.round(hourly.temperature_2m[i])}°</strong><div style={{ color: "#72c6ff", fontSize: 11, marginTop: 8 }}>💧 %{hourly.precipitation_probability[i] ?? 0}</div>{hourly.snowfall[i] > 0 && <div style={{ color: "#b8e7ff", fontSize: 11 }}>❄ {hourly.snowfall[i]} cm</div>}</div>; })}</div></section>}
+
+        {ecmwf && ecmwf.current && ecmwf.daily && <section style={{ ...panel, marginBottom: 18, borderColor: "rgba(87,174,235,.28)" }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><h2 style={{ fontSize: 18, margin: 0 }}>🌍 ECMWF model karşılaştırması</h2><span style={{ color: "#86d0ff", fontSize: 11, fontWeight: 700 }}>IFS HRES · 9 km</span></div><p style={{ ...muted, fontSize: 12, lineHeight: 1.6 }}>Avrupa Orta Vadeli Hava Tahminleri Merkezi'nin bağımsız model çıktısı. Mevcut tahminle farkları karşılaştırarak belirsizliği gör.</p><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 10 }}><div style={{ background: "rgba(255,255,255,.045)", borderRadius: 13, padding: 13 }}><div style={muted}>Open-Meteo sıcaklık</div><strong style={{ fontSize: 22 }}>{current ? Math.round(current.temperature_2m) : "—"}°</strong></div><div style={{ background: "rgba(255,255,255,.045)", borderRadius: 13, padding: 13 }}><div style={muted}>ECMWF sıcaklık</div><strong style={{ fontSize: 22 }}>{Math.round(ecmwf.current.temperature_2m)}°</strong></div><div style={{ background: "rgba(255,255,255,.045)", borderRadius: 13, padding: 13 }}><div style={muted}>Sıcaklık farkı</div><strong style={{ fontSize: 22, color: Math.abs((current?.temperature_2m ?? ecmwf.current.temperature_2m) - ecmwf.current.temperature_2m) >= 3 ? "#ffc47b" : "#a8e6c1" }}>{current ? (ecmwf.current.temperature_2m - current.temperature_2m > 0 ? "+" : "") + (ecmwf.current.temperature_2m - current.temperature_2m).toFixed(1) + "°" : "—"}</strong></div></div><div style={{ marginTop: 14, display: "grid", gap: 8 }}><strong style={{ fontSize: 13 }}>ECMWF önümüzdeki 7 gün</strong>{ecmwf.daily.time.map((date, i) => <div key={date} style={{ display: "grid", gridTemplateColumns: "minmax(62px,1fr) 30px minmax(60px,1fr) minmax(70px,1fr)", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", fontSize: 12 }}><span>{i === 0 ? "Bugün" : dayName(date)} <span style={muted}>{dateLabel(date)}</span></span><span>{weatherIcon(ecmwf.daily!.weather_code[i])}</span><span>{Math.round(ecmwf.daily!.temperature_2m_max[i])}° / {Math.round(ecmwf.daily!.temperature_2m_min[i])}°</span><span style={{ color: "#82caff", textAlign: "right" }}>Yağış %{ecmwf.daily!.precipitation_probability_max[i] ?? 0}</span></div>)}</div><p style={{ ...muted, fontSize: 10, lineHeight: 1.5, marginBottom: 0 }}>ECMWF modeli yaklaşık 6 saatte bir güncellenir. IFS HRES'in yerel çözünürlüğü 9 km'dir. Tahminler kesinlik değil model senaryosudur. Kaynak: Open-Meteo ECMWF API.</p></section>}
+        {ecmwfError && <section style={{ ...panel, marginBottom: 18 }}><strong>ECMWF modeli şu an alınamadı</strong><p style={{ ...muted, fontSize: 12, marginBottom: 0 }}>{ecmwfError} Diğer hava durumu verileri çalışmaya devam ediyor.</p></section>}
 
         {daily && <section style={{ ...panel, marginBottom: 18 }}><h2 style={{ fontSize: 18, margin: "0 0 16px" }}>7 günlük tahmin</h2><div style={{ display: "grid", gap: 2 }}>{daily.time.map((date, i) => <div key={date} style={{ display: "grid", gridTemplateColumns: "minmax(68px,1fr) 34px minmax(58px,1fr) minmax(62px,1fr) minmax(55px,.9fr)", alignItems: "center", gap: 6, padding: "12px 2px", borderBottom: "1px solid rgba(255,255,255,.07)" }}><div><strong style={{ fontSize: 12 }}>{i === 0 ? "Bugün" : dayName(date)}</strong><div style={{ ...muted, fontSize: 10, marginTop: 3 }}>{dateLabel(date)}</div></div><span style={{ fontSize: 20 }}>{weatherIcon(daily.weather_code[i])}</span><span style={{ ...muted, fontSize: 11 }}>{weatherLabel(daily.weather_code[i])}</span><span style={{ fontSize: 12, textAlign: "right", whiteSpace: "nowrap" }}>{Math.round(daily.temperature_2m_max[i])}° <span style={muted}>/ {Math.round(daily.temperature_2m_min[i])}°</span></span><span style={{ color: "#79caff", fontSize: 11, textAlign: "right", whiteSpace: "nowrap" }}>💧 %{daily.precipitation_probability_max[i] ?? 0}</span></div>)}</div></section>}
 

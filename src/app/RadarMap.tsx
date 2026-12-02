@@ -207,13 +207,26 @@ export default function RadarMap() {
   useEffect(() => {
     if (mode !== "snow" || !mapRef.current || !window.L || !snowTimes.length) return;
     const places = [
-      { name: "Atakum", lat: 41.3378, lon: 36.2629 },
-      { name: "İlkadım", lat: 41.2867, lon: 36.33 },
-      { name: "Canik", lat: 41.2381, lon: 36.3375 },
-      { name: "Tekkeköy", lat: 41.2117, lon: 36.4611 },
-      { name: "Çarşamba", lat: 41.1989, lon: 36.7217 },
-      { name: "Bafra", lat: 41.5678, lon: 35.9069 },
-      { name: "Terme", lat: 41.2092, lon: 36.9739 },
+      { name: "Bafra batı", lat: 41.55, lon: 35.78 },
+      { name: "Bafra", lat: 41.55, lon: 36.05 },
+      { name: "Alaçam yönü", lat: 41.55, lon: 36.32 },
+      { name: "Atakum kuzeyi", lat: 41.55, lon: 36.59 },
+      { name: "Terme kuzeyi", lat: 41.55, lon: 36.86 },
+      { name: "Batı iç kesim", lat: 41.38, lon: 35.78 },
+      { name: "Ondokuzmayıs", lat: 41.38, lon: 36.05 },
+      { name: "Atakum", lat: 41.38, lon: 36.32 },
+      { name: "İlkadım", lat: 41.38, lon: 36.59 },
+      { name: "Terme", lat: 41.38, lon: 36.86 },
+      { name: "Vezirköprü yönü", lat: 41.21, lon: 35.78 },
+      { name: "Havza yönü", lat: 41.21, lon: 36.05 },
+      { name: "Canik", lat: 41.21, lon: 36.32 },
+      { name: "Tekkeköy", lat: 41.21, lon: 36.59 },
+      { name: "Çarşamba", lat: 41.21, lon: 36.86 },
+      { name: "Güneybatı", lat: 41.04, lon: 35.78 },
+      { name: "Ladik yönü", lat: 41.04, lon: 36.05 },
+      { name: "Güney merkez", lat: 41.04, lon: 36.32 },
+      { name: "Güneydoğu", lat: 41.04, lon: 36.59 },
+      { name: "Terme güneyi", lat: 41.04, lon: 36.86 },
     ];
     const group = window.L.layerGroup();
     places.forEach((place, index) => {

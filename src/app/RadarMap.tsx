@@ -25,7 +25,10 @@ export default function RadarMap() {
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [mode, setMode] = useState<RadarMode>("rain");
   const [snowStatus, setSnowStatus] = useState("Kar tahmin verisi yükleniyor…");
-  const [snowUpdatedAt, setSnowUpdatedAt] = useState<number | null>(null);\n  const [snowTimes, setSnowTimes] = useState<string[]>([]);\n  const [snowValues, setSnowValues] = useState<number[][]>([]);\n  const [snowPosition, setSnowPosition] = useState(0);
+  const [snowUpdatedAt, setSnowUpdatedAt] = useState<number | null>(null);
+  const [snowTimes, setSnowTimes] = useState<string[]>([]);
+  const [snowValues, setSnowValues] = useState<number[][]>([]);
+  const [snowPosition, setSnowPosition] = useState(0);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [status, setStatus] = useState("Radar görüntüleri yükleniyor…");
@@ -221,7 +224,8 @@ export default function RadarMap() {
     const timer = window.setInterval(() => setSnowPosition(p => (p + 1) % snowTimes.length), 850);
     return () => window.clearInterval(timer);
   }, [mode, playing, snowTimes.length]);
-\n  const latestRadarTime = frames.length ? frames[frames.length - 1].time * 1000 : 0;
+
+  const latestRadarTime = frames.length ? frames[frames.length - 1].time * 1000 : 0;
   const radarAgeMinutes = latestRadarTime ? Math.max(0, Math.round((Date.now() - latestRadarTime) / 60000)) : null;
   const radarHealth = radarAgeMinutes === null ? "unavailable" : radarAgeMinutes <= 20 ? "fresh" : radarAgeMinutes <= 40 ? "delayed" : "stale";
   const step = (delta: number) => {

@@ -231,12 +231,12 @@ export default function RadarMap() {
     const group = window.L.layerGroup();
     places.forEach((place, index) => {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
-      const hasSnow = amount > 0.05;
-      const color = amount >= 3 ? "#1769c2" : amount >= 1 ? "#27b8ff" : hasSnow ? "#8bdcff" : "#8fa6bd";
+      const hasSnow = amount >= 0.1;
+      const color = amount >= 10 ? "#f97316" : amount >= 5 ? "#facc15" : amount >= 3 ? "#22c55e" : amount >= 1 ? "#06b6d4" : hasSnow ? "#38bdf8" : "#94a3b8";
       const circle = window.L.circle([place.lat, place.lon], {
-        radius: 12500,
-        color, weight: hasSnow ? 2.5 : 1.5, fillColor: color,
-        fillOpacity: hasSnow ? Math.min(0.68, 0.34 + amount * 0.12) : 0.20,
+        radius: 19000,
+        color, weight: hasSnow ? 2 : 1, fillColor: color,
+        fillOpacity: hasSnow ? Math.min(0.72, 0.42 + amount * 0.025) : 0.12,
       });
       circle.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
       group.addLayer(circle);
@@ -269,11 +269,6 @@ export default function RadarMap() {
         <button onClick={() => setMode("rain")} style={modeButton(mode === "rain")}>🌧️ Yağmur radarı</button>
         <button onClick={() => setMode("snow")} style={modeButton(mode === "snow")}>❄️ Kar radarı</button>
       </div>
-      <div style={{ padding: "0 12px 10px", background: "rgba(8,20,36,.98)" }}>
-        <a href="/windy-map" style={{ display: "block", textAlign: "center", border: "1px solid rgba(56,169,239,.55)", borderRadius: 10, padding: "10px 12px", color: "#dff3ff", background: "rgba(22,120,189,.18)", textDecoration: "none", fontSize: 13, fontWeight: 800 }}>
-          🌬️ Windy haritasını aç · Ücretsiz test
-        </a>
-      </div>
       <div style={{ position: "relative" }}>
         <div ref={mapElement} style={{ height: 390, width: "100%", background: "#142b43" }} />
         <div style={{ position: "absolute", left: 12, top: 12, zIndex: 500, background: "rgba(5,16,31,.86)", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10, padding: "8px 11px", color: "#e8f5ff", fontSize: 12, fontWeight: 750, pointerEvents: "none" }}>
@@ -294,7 +289,7 @@ export default function RadarMap() {
         <div style={{ marginTop: 12, padding: 11, borderRadius: 10, background: "rgba(255,255,255,.045)", border: "1px solid rgba(148,181,220,.18)" }}>
           <strong style={{ display: "block", color: "#e5f2ff", marginBottom: 9 }}>Kar tahmini renk skalası · cm/saat</strong>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
-            {[{ color: "#8fa6bd", label: "Gri", detail: "Kar beklenmiyor" }, { color: "#8bdcff", label: "Açık mavi", detail: "0,1–0,9 cm/saat" }, { color: "#27b8ff", label: "Mavi", detail: "1–2,9 cm/saat" }, { color: "#1769c2", label: "Koyu mavi", detail: "3 cm/saat ve üzeri" }].map(item => <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}><span style={{ width: 13, height: 13, flex: "0 0 13px", borderRadius: 4, background: item.color, border: "1px solid rgba(255,255,255,.55)" }} /><span><strong style={{ color: "#e5f2ff" }}>{item.label}</strong><br/>{item.detail}</span></div>)}
+            {[{ color: "#94a3b8", label: "Gri", detail: "Kar beklenmiyor" }, { color: "#38bdf8", label: "Açık mavi", detail: "0,1–0,9 cm/saat" }, { color: "#06b6d4", label: "Turkuaz", detail: "1–2,9 cm/saat" }, { color: "#22c55e", label: "Yeşil", detail: "3–4,9 cm/saat" }, { color: "#facc15", label: "Sarı", detail: "5–9,9 cm/saat" }, { color: "#f97316", label: "Turuncu", detail: "10 cm/saat ve üzeri" }].map(item => <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}><span style={{ width: 13, height: 13, flex: "0 0 13px", borderRadius: 4, background: item.color, border: "1px solid rgba(255,255,255,.55)" }} /><span><strong style={{ color: "#e5f2ff" }}>{item.label}</strong><br/>{item.detail}</span></div>)}
           </div>
         </div>
         <div style={{ marginTop: 9, color: "#91a9c2" }}>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.</div>

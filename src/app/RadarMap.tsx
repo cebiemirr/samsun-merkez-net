@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type RadarFrame = { time: number; path: string };
 type RadarManifest = { host: string; radar?: { past?: RadarFrame[] } };
 type RadarMode = "rain" | "snow";
-type SnowForecast = { daily?: { snowfall_sum?: number[] } };
+type SnowForecast = { hourly?: { time?: string[]; snowfall?: number[] } };
 
 declare global {
   interface Window { L?: any }
@@ -25,7 +25,7 @@ export default function RadarMap() {
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [mode, setMode] = useState<RadarMode>("rain");
   const [snowStatus, setSnowStatus] = useState("Kar tahmin verisi yükleniyor…");
-  const [snowUpdatedAt, setSnowUpdatedAt] = useState<number | null>(null);
+  const [snowUpdatedAt, setSnowUpdatedAt] = useState<number | null>(null);\n  const [snowTimes, setSnowTimes] = useState<string[]>([]);\n  const [snowValues, setSnowValues] = useState<number[][]>([]);\n  const [snowPosition, setSnowPosition] = useState(0);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [status, setStatus] = useState("Radar görüntüleri yükleniyor…");
@@ -169,26 +169,13 @@ export default function RadarMap() {
         const result = await response.json() as SnowForecast[] | SnowForecast;
         if (cancelled) return;
         const results = Array.isArray(result) ? result : [result];
-        const group = window.L.layerGroup();
-        results.forEach((item, index) => {
-          const amount = item.daily?.snowfall_sum?.[0] ?? 0;
-          const place = places[index];
-          if (!place) return;
-          const color = amount >= 5 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#7e9bb5";
-          const circle = window.L.circle([place.lat, place.lon], {
-            radius: Math.max(450, Math.min(3500, 650 + amount * 500)),
-            color, weight: 2, fillColor: color, fillOpacity: amount > 0 ? 0.32 : 0.08,
-          });
-          circle.bindPopup("<strong>" + place.name + "</strong><br/>Bugünkü tahmini kar: " + amount.toFixed(1) + " cm");
-          group.addLayer(circle);
-          const marker = window.L.circleMarker([place.lat, place.lon], {
-            radius: 5, color: "#fff", weight: 1, fillColor: color, fillOpacity: 1,
-          }).bindTooltip(place.name + ": " + amount.toFixed(1) + " cm");
-          group.addLayer(marker);
-        });
-        if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
-        snowLayerRef.current = group.addTo(mapRef.current);
-        setSnowStatus("İlçe bazlı kar tahmini · Bugün");
+        const times = results[0]?.hourly?.time ?? [];
+        const values = results.map(item => item.hourly?.snowfall ?? []);
+        if (!times.length || !values.length) throw new Error("Saatlik kar tahmini bulunamadı.");
+        setSnowTimes(times);
+        setSnowValues(values);
+        setSnowPosition(0);
+        setSnowStatus("Saatlik ilçe bazlı kar tahmini · Önümüzdeki 48 saat");
         setSnowUpdatedAt(Date.now());
       } catch (error) {
         if (!cancelled) setSnowStatus(error instanceof Error ? error.message : "Kar tahmini alınamadı.");
@@ -198,7 +185,43 @@ export default function RadarMap() {
     return () => { cancelled = true; };
   }, [mode]);
 
-  const latestRadarTime = frames.length ? frames[frames.length - 1].time * 1000 : 0;
+
+  useEffect(() => {
+    if (mode !== "snow" || !mapRef.current || !window.L || !snowTimes.length) return;
+    const places = [
+      { name: "Atakum", lat: 41.3378, lon: 36.2629 },
+      { name: "İlkadım", lat: 41.2867, lon: 36.33 },
+      { name: "Canik", lat: 41.2381, lon: 36.3375 },
+      { name: "Tekkeköy", lat: 41.2117, lon: 36.4611 },
+      { name: "Çarşamba", lat: 41.1989, lon: 36.7217 },
+      { name: "Bafra", lat: 41.5678, lon: 35.9069 },
+      { name: "Terme", lat: 41.2092, lon: 36.9739 },
+    ];
+    const group = window.L.layerGroup();
+    places.forEach((place, index) => {
+      const amount = snowValues[index]?.[snowPosition] ?? 0;
+      const color = amount >= 1 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#7e9bb5";
+      const circle = window.L.circle([place.lat, place.lon], {
+        radius: Math.max(400, Math.min(2600, 450 + amount * 1500)),
+        color, weight: 2, fillColor: color, fillOpacity: amount > 0 ? 0.36 : 0.07,
+      });
+      circle.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
+      group.addLayer(circle);
+      group.addLayer(window.L.circleMarker([place.lat, place.lon], {
+        radius: 5, color: "#fff", weight: 1, fillColor: color, fillOpacity: 1,
+      }).bindTooltip(place.name + ": " + amount.toFixed(1) + " cm"));
+    });
+    if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
+    snowLayerRef.current = group.addTo(mapRef.current);
+    setStamp(snowTimes[snowPosition]);
+  }, [mode, snowTimes, snowValues, snowPosition]);
+  
+  useEffect(() => {
+    if (mode !== "snow" || !playing || snowTimes.length < 2) return;
+    const timer = window.setInterval(() => setSnowPosition(p => (p + 1) % snowTimes.length), 850);
+    return () => window.clearInterval(timer);
+  }, [mode, playing, snowTimes.length]);
+\n  const latestRadarTime = frames.length ? frames[frames.length - 1].time * 1000 : 0;
   const radarAgeMinutes = latestRadarTime ? Math.max(0, Math.round((Date.now() - latestRadarTime) / 60000)) : null;
   const radarHealth = radarAgeMinutes === null ? "unavailable" : radarAgeMinutes <= 20 ? "fresh" : radarAgeMinutes <= 40 ? "delayed" : "stale";
   const step = (delta: number) => {
@@ -228,7 +251,16 @@ export default function RadarMap() {
           <strong>{snowUpdatedAt ? "Tahmin verisi alındı" : "Tahmin verisi bekleniyor"}</strong>
           <span style={{ marginLeft: "auto", color: "#83bce8" }}>{snowUpdatedAt ? new Date(snowUpdatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
         </div>
-        {snowStatus}<br/>Bu katman radar ölçümü değil, Open-Meteo modelinden alınan ilçe bazlı günlük kar tahminidir. Haritadaki halkalar tahmini miktarı temsil eder.
+        {snowStatus}<br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
+        <input aria-label="Kar tahmini zaman çizelgesi" type="range" min={0} max={Math.max(0, snowTimes.length - 1)} value={Math.min(snowPosition, Math.max(0, snowTimes.length - 1))} onChange={e => { setPlaying(false); setSnowPosition(Number(e.target.value)); }} disabled={!snowTimes.length} style={{ width: "100%", accentColor: "#8bdcff", marginTop: 12 }} />
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+          <span>{snowTimes[0]?.slice(11,16) ?? "—"}</span><span>1 saatlik tahmin adımları</span><span>{snowTimes[snowTimes.length - 1]?.slice(11,16) ?? "—"}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 10, marginTop: 12 }}>
+          <button onClick={() => { setPlaying(false); setSnowPosition(p => Math.max(0,p-1)); }} disabled={!snowTimes.length || snowPosition===0} style={controlButton}>⏮</button>
+          <button onClick={() => setPlaying(v => !v)} disabled={snowTimes.length<2} style={{ ...controlButton, minWidth:112, background:"#1678bd", borderColor:"#2998df", fontWeight:800 }}>{playing ? "Ⅱ Duraklat" : "▶ Oynat"}</button>
+          <button onClick={() => { setPlaying(false); setSnowPosition(p => Math.min(snowTimes.length-1,p+1)); }} disabled={!snowTimes.length || snowPosition>=snowTimes.length-1} style={controlButton}>⏭</button>
+        </div>
       </div> : <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ color: "#dcecff", fontSize: 13, fontWeight: 750 }}>{status}</div>

@@ -55,7 +55,7 @@ export default function RadarMap() {
         await loadScript();
         if (cancelled || !mapElement.current || !window.L) return;
         const L = window.L;
-        const map = L.map(mapElement.current, { zoomControl: false, scrollWheelZoom: false, maxZoom: 7 }).setView([41.2867, 36.33], 7);
+        const map = L.map(mapElement.current, { zoomControl: false, scrollWheelZoom: false, maxZoom: 12 }).setView([41.3378, 36.2629], 10);
         mapRef.current = map;
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -97,7 +97,7 @@ export default function RadarMap() {
     if (!frame) return;
     if (layerRef.current) mapRef.current.removeLayer(layerRef.current);
     const url = hostRef.current + frame.path + "/256/{z}/{x}/{y}/2/1_1.png";
-    layerRef.current = window.L.tileLayer(url, { opacity: 0.78, maxNativeZoom: 7, maxZoom: 7, tileSize: 256, zIndex: 10 }).addTo(mapRef.current);
+    layerRef.current = window.L.tileLayer(url, { opacity: 0.78, maxNativeZoom: 7, maxZoom: 12, tileSize: 256, zIndex: 10 }).addTo(mapRef.current);
     setStamp(clock(frame.time));
   }, [frames, position]);
 
@@ -136,7 +136,11 @@ export default function RadarMap() {
       <div style={{ position: "relative" }}>
         <div ref={mapElement} style={{ height: 390, width: "100%", background: "#142b43" }} />
         <div style={{ position: "absolute", left: 12, top: 12, zIndex: 500, background: "rgba(5,16,31,.86)", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10, padding: "8px 11px", color: "#e8f5ff", fontSize: 12, fontWeight: 750, pointerEvents: "none" }}>
-          <span style={{ color: "#56d5a2" }}>●</span> SAMSUN RADAR
+          <span style={{ color: "#56d5a2" }}>●</span> ATAKUM RADAR
+        </div>
+        <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 500, display: "flex", gap: 7 }}>
+          <button onClick={() => mapRef.current?.setView([41.3378, 36.2629], 10)} style={mapButton}>Atakum</button>
+          <button onClick={() => mapRef.current?.setView([41.2867, 36.33], 8)} style={mapButton}>Samsun geneli</button>
         </div>
       </div>
       <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
@@ -162,6 +166,11 @@ export default function RadarMap() {
     </div>
   );
 }
+
+const mapButton: React.CSSProperties = {
+  border: "1px solid rgba(143,190,231,.35)", borderRadius: 10, background: "rgba(5,16,31,.9)",
+  color: "#eef7ff", padding: "8px 11px", fontSize: 12, fontWeight: 750, cursor: "pointer",
+};
 
 const controlButton: React.CSSProperties = {
   border: "1px solid rgba(143,190,231,.28)", borderRadius: 12, background: "rgba(255,255,255,.07)",

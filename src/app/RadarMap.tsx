@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 type RadarFrame = { time: number; path: string };
 type RadarManifest = { host: string; radar?: { past?: RadarFrame[] } };
+type RadarMode = "rain" | "snow";
+type SnowForecast = { daily?: { snowfall_sum?: number[] } };
 
 declare global {
   interface Window { L?: any }
@@ -16,10 +18,10 @@ function clock(time: number) {
 export default function RadarMap() {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-  const layerRef = useRef<any>(null);
+  const layerRef = useRef<any>(null);\n  const snowLayerRef = useRef<any>(null);
   const framesRef = useRef<RadarFrame[]>([]);
   const hostRef = useRef("");
-  const [frames, setFrames] = useState<RadarFrame[]>([]);
+  const [frames, setFrames] = useState<RadarFrame[]>([]);\n  const [mode, setMode] = useState<RadarMode>("rain");\n  const [snowStatus, setSnowStatus] = useState("Kar tahmin verisi yükleniyor…");
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [status, setStatus] = useState("Radar görüntüleri yükleniyor…");
@@ -92,20 +94,20 @@ export default function RadarMap() {
   }, []);
 
   useEffect(() => {
-    if (!mapRef.current || !window.L || !frames.length) return;
+    if (mode !== "rain" || !mapRef.current || !window.L || !frames.length) return;
     const frame = frames[position];
     if (!frame) return;
     if (layerRef.current) mapRef.current.removeLayer(layerRef.current);
     const url = hostRef.current + frame.path + "/256/{z}/{x}/{y}/2/1_1.png";
     layerRef.current = window.L.tileLayer(url, { opacity: 0.78, maxNativeZoom: 7, maxZoom: 12, tileSize: 256, zIndex: 10 }).addTo(mapRef.current);
     setStamp(clock(frame.time));
-  }, [frames, position]);
+  }, [frames, position, mode]);
 
   useEffect(() => {
-    if (!playing || frames.length < 2) return;
+    if (mode !== "rain" || !playing || frames.length < 2) return;
     const timer = window.setInterval(() => setPosition((p) => (p + 1) % frames.length), 850);
     return () => window.clearInterval(timer);
-  }, [playing, frames.length]);
+  }, [playing, frames.length, mode]);
 
   useEffect(() => {
     if (!frames.length) return;
@@ -126,24 +128,93 @@ export default function RadarMap() {
     return () => window.clearInterval(refresh);
   }, [frames.length]);
 
-  const step = (delta: number) => {
+
+  useEffect(() => {
+    if (!mapRef.current || !window.L) return;
+    if (mode === "rain") {
+      if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
+      snowLayerRef.current = null;
+      setStatus("Yağmur radarı · Son 2 saatlik gözlem");
+      return;
+    }
+    setPlaying(false);
+    if (layerRef.current) mapRef.current.removeLayer(layerRef.current);
+    layerRef.current = null;
+    setSnowStatus("Kar tahmin verisi yükleniyor…");
+    const places = [
+      { name: "Atakum", lat: 41.3378, lon: 36.2629 },
+      { name: "İlkadım", lat: 41.2867, lon: 36.33 },
+      { name: "Canik", lat: 41.2381, lon: 36.3375 },
+      { name: "Tekkeköy", lat: 41.2117, lon: 36.4611 },
+      { name: "Çarşamba", lat: 41.1989, lon: 36.7217 },
+      { name: "Bafra", lat: 41.5678, lon: 35.9069 },
+      { name: "Terme", lat: 41.2092, lon: 36.9739 },
+    ];
+    let cancelled = false;
+    const loadSnow = async () => {
+      try {
+        const params = new URLSearchParams({
+          latitude: places.map(p => p.lat).join(","),
+          longitude: places.map(p => p.lon).join(","),
+          daily: "snowfall_sum",
+          forecast_days: "1",
+          timezone: "Europe/Istanbul",
+        });
+        const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { cache: "no-store" });
+        if (!response.ok) throw new Error("Kar tahmini şu anda alınamıyor.");
+        const result = await response.json() as SnowForecast[] | SnowForecast;
+        if (cancelled) return;
+        const results = Array.isArray(result) ? result : [result];
+        const group = window.L.layerGroup();
+        results.forEach((item, index) => {
+          const amount = item.daily?.snowfall_sum?.[0] ?? 0;
+          const place = places[index];
+          if (!place) return;
+          const color = amount >= 5 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#7e9bb5";
+          const circle = window.L.circle([place.lat, place.lon], {
+            radius: Math.max(450, Math.min(3500, 650 + amount * 500)),
+            color, weight: 2, fillColor: color, fillOpacity: amount > 0 ? 0.32 : 0.08,
+          });
+          circle.bindPopup("<strong>" + place.name + "</strong><br/>Bugünkü tahmini kar: " + amount.toFixed(1) + " cm");
+          group.addLayer(circle);
+          const marker = window.L.circleMarker([place.lat, place.lon], {
+            radius: 5, color: "#fff", weight: 1, fillColor: color, fillOpacity: 1,
+          }).bindTooltip(place.name + ": " + amount.toFixed(1) + " cm");
+          group.addLayer(marker);
+        });
+        if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
+        snowLayerRef.current = group.addTo(mapRef.current);
+        setSnowStatus("İlçe bazlı kar tahmini · Bugün");
+        setStamp(new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }));
+      } catch (error) {
+        if (!cancelled) setSnowStatus(error instanceof Error ? error.message : "Kar tahmini alınamadı.");
+      }
+    };
+    loadSnow();
+    return () => { cancelled = true; };
+  }, [mode]);
+\n  const step = (delta: number) => {
     setPlaying(false);
     setPosition((p) => Math.max(0, Math.min(frames.length - 1, p + delta)));
   };
 
   return (
     <div style={{ borderRadius: 16, overflow: "hidden", border: "1px solid rgba(148,181,220,.2)", background: "#0a1728" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: 12, background: "rgba(8,20,36,.98)" }}>
+        <button onClick={() => setMode("rain")} style={modeButton(mode === "rain")}>🌧️ Yağmur radarı</button>
+        <button onClick={() => setMode("snow")} style={modeButton(mode === "snow")}>❄️ Kar radarı</button>
+      </div>
       <div style={{ position: "relative" }}>
         <div ref={mapElement} style={{ height: 390, width: "100%", background: "#142b43" }} />
         <div style={{ position: "absolute", left: 12, top: 12, zIndex: 500, background: "rgba(5,16,31,.86)", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10, padding: "8px 11px", color: "#e8f5ff", fontSize: 12, fontWeight: 750, pointerEvents: "none" }}>
-          <span style={{ color: "#56d5a2" }}>●</span> ATAKUM RADAR
+          <span style={{ color: mode === "rain" ? "#56d5a2" : "#8bdcff" }}>●</span> {mode === "rain" ? "ATAKUM YAĞIŞ RADARI" : "SAMSUN KAR TAHMİNİ"}
         </div>
         <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 500, display: "flex", gap: 7 }}>
           <button onClick={() => mapRef.current?.setView([41.3378, 36.2629], 10)} style={mapButton}>Atakum</button>
           <button onClick={() => mapRef.current?.setView([41.2867, 36.33], 8)} style={mapButton}>Samsun geneli</button>
         </div>
       </div>
-      <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
+      {mode === "snow" ? <div style={{ padding: 14, background: "rgba(8,20,36,.98)", color: "#b9d5ed", fontSize: 12, lineHeight: 1.6 }}>{snowStatus}<br/>Bu katman radar ölçümü değil, Open-Meteo modelinden alınan ilçe bazlı günlük kar tahminidir. Haritadaki halkalar tahmini miktarı temsil eder.</div> : <div style={{ padding: 14, background: "rgba(8,20,36,.98)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ color: "#dcecff", fontSize: 13, fontWeight: 750 }}>{status}</div>
           <div style={{ color: "#83bce8", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{stamp || "--:--"}</div>
@@ -166,6 +237,12 @@ export default function RadarMap() {
     </div>
   );
 }
+
+const modeButton = (active: boolean): React.CSSProperties => ({
+  border: active ? "1px solid #38a9ef" : "1px solid rgba(143,190,231,.25)",
+  borderRadius: 11, background: active ? "linear-gradient(135deg,#176eaa,#124b7b)" : "rgba(255,255,255,.05)",
+  color: "#eef7ff", padding: "12px 8px", fontSize: 13, fontWeight: 800, cursor: "pointer",
+});
 
 const mapButton: React.CSSProperties = {
   border: "1px solid rgba(143,190,231,.35)", borderRadius: 10, background: "rgba(5,16,31,.9)",

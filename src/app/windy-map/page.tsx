@@ -18,7 +18,7 @@ export default function WindyMapPage() {
 
   useEffect(() => {
     if (!WINDY_KEY) {
-      setError("Windy anahtarı henüz eklenmedi. Vercel Preview ortamına NEXT_PUBLIC_WINDY_API_KEY değişkenini ekleyin.");
+      setError("Windy anahtarı henüz bağlanmadı. Windy Map Forecast anahtarını Vercel Preview ortamında NEXT_PUBLIC_WINDY_API_KEY adıyla tanımlayın. Anahtarın Windy panelindeki domain kısıtlamasında vercel.app alan adı bulunmalı.");
       return;
     }
     if (initialized.current) return;
@@ -81,7 +81,7 @@ export default function WindyMapPage() {
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
         <a href="/" style={{ color: "#8bdcff", textDecoration: "none", fontSize: 14 }}>← Samsun hava durumu</a>
         <h1 style={{ fontSize: 23, margin: "14px 0 6px" }}>🌬️ Samsun Windy haritası</h1>
-        <p style={{ color: "#a9bfd8", fontSize: 13, margin: "0 0 14px" }}>Ücretsiz test erişimi · GFS modeli · Windy harita katmanları</p>
+        <p style={{ color: "#a9bfd8", fontSize: 13, margin: "0 0 14px" }}>Ücretsiz geliştirme testi · GFS modeli · Samsun ve çevresi</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
           {[
             ["wind", "💨 Rüzgâr"],
@@ -100,7 +100,7 @@ export default function WindyMapPage() {
         {!ready && !error && <div style={{ color: "#9db6d1", padding: 12 }}>Windy haritası yükleniyor…</div>}
         <div id="windy" style={{ width: "100%", height: "min(72vh, 720px)", minHeight: 440, borderRadius: 14, overflow: "hidden", background: "#142b43" }} />
         <p style={{ color: "#91a9c2", fontSize: 12, lineHeight: 1.5, marginTop: 10 }}>
-          Bu ücretsiz test haritası geliştirme içindir; üretim ortamında kullanılamaz. Test sürümünde yalnızca Windy'nin izin verdiği katmanlar bulunur. Yeni kar katmanı ücretsiz erişimde sunulmaz.
+          Windy ücretsiz test anahtarı yalnızca geliştirme içindir; üretim ortamında kullanılamaz. Test paketinde GFS modeli ile rüzgâr, sıcaklık ve basınç katmanları bulunur. Yeni kar katmanı bu ücretsiz pakette yer almaz.
         </p>
       </div>
     </main>

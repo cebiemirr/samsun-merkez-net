@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import RadarMap from "./RadarMap";
 
 type District = { name: string; latitude: number; longitude: number };
 type Forecast = {
@@ -200,7 +201,13 @@ export default function Page() {
 
         {daily && <section style={{ ...panel, marginBottom: 18 }}><h2 style={{ fontSize: 18, margin: "0 0 14px" }}>❄️ Kar takip merkezi</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>{daily.time.slice(0, 3).map((date, i) => <div key={date} style={{ background: "rgba(106,184,233,.09)", borderRadius: 14, padding: 15 }}><div style={muted}>{i === 0 ? "Bugün" : dayName(date)}</div><div style={{ fontSize: 25, fontWeight: 800, marginTop: 8 }}>{daily.snowfall_sum[i] ?? 0} <span style={{ fontSize: 13, fontWeight: 500 }}>cm</span></div><div style={{ ...muted, fontSize: 12 }}>Tahmini kar yağışı</div></div>)}</div><p style={{ ...muted, fontSize: 12, lineHeight: 1.6, marginBottom: 0 }}>Kar tahmini atmosferik model verisidir. Yerdeki gerçek kar kalınlığı, rakım ve yerel koşullara göre farklılık gösterebilir.</p></section>}
 
-        <section style={{ ...panel, marginBottom: 18 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 }}><div><h2 style={{ fontSize: 18, margin: 0 }}>🛰️ Samsun anlık radar</h2><div style={{ ...muted, fontSize: 11, marginTop: 5 }}>MGM canlı radar · PPI görüntüsü ve hareketli tarama</div></div><a href="https://www.mgm.gov.tr/sondurum/radar.aspx?rG=anm&rR=55&rU=ppi" target="_blank" rel="noreferrer" style={{ color: "#79caff", fontSize: 12, fontWeight: 700 }}>Tam ekran aç ↗</a></div><div style={{ borderRadius: 14, overflow: "hidden", background: "#07111f", border: "1px solid rgba(148,181,220,.16)" }}><iframe title="Meteoroloji Genel Müdürlüğü Samsun anlık radar" src="https://www.mgm.gov.tr/sondurum/radar.aspx?rG=anm&rR=55&rU=ppi" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: 760, border: 0, background: "#07111f" }} /></div><p style={{ ...muted, fontSize: 11, lineHeight: 1.6, marginBottom: 0 }}>Resmî radar görüntüsü MGM tarafından yayımlanır ve UTC saatine göre zaman damgası taşır. Radar yansımaları yağışın konum ve şiddetini gösterir; tek başına yerdeki koşulların kesin ölçümü değildir. Gömülü görüntü açılmazsa yukarıdaki bağlantıdan MGM radarını açın.</p></section>
+        <section style={{ ...panel, marginBottom: 18 }}>
+          <div style={{ marginBottom: 14 }}>
+            <h2 style={{ fontSize: 18, margin: 0 }}>🛰️ Samsun hareketli yağış radarı</h2>
+            <div style={{ ...muted, fontSize: 11, marginTop: 5 }}>Samsun merkez odaklı · Son radar görüntülerini oynat</div>
+          </div>
+          <RadarMap />
+        </section>
 
         <section style={{ ...panel, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16 }}>
           <div><h2 style={{ fontSize: 16, margin: "0 0 8px" }}>🧭 Güvenli yolculuk</h2><p style={{ ...muted, fontSize: 12, lineHeight: 1.6, margin: 0 }}>Yağış, sis ve buzlanmada hızınızı düşürün. Yola çıkmadan önce resmî uyarıları kontrol edin.</p></div>

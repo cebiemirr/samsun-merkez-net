@@ -148,14 +148,28 @@ export default function RadarMap() {
     if (layerRef.current) mapRef.current.removeLayer(layerRef.current);
     layerRef.current = null;
     setSnowStatus("Kar tahmin verisi yükleniyor…");
+    // Samsun geneli için düzenli tahmin ızgarası: kıyı ve iç kesimleri kapsar.
     const places = [
-      { name: "Atakum", lat: 41.3378, lon: 36.2629 },
-      { name: "İlkadım", lat: 41.2867, lon: 36.33 },
-      { name: "Canik", lat: 41.2381, lon: 36.3375 },
-      { name: "Tekkeköy", lat: 41.2117, lon: 36.4611 },
-      { name: "Çarşamba", lat: 41.1989, lon: 36.7217 },
-      { name: "Bafra", lat: 41.5678, lon: 35.9069 },
-      { name: "Terme", lat: 41.2092, lon: 36.9739 },
+      { name: "Bafra batı", lat: 41.55, lon: 35.78 },
+      { name: "Bafra", lat: 41.55, lon: 36.05 },
+      { name: "Alaçam yönü", lat: 41.55, lon: 36.32 },
+      { name: "Atakum kuzeyi", lat: 41.55, lon: 36.59 },
+      { name: "Terme kuzeyi", lat: 41.55, lon: 36.86 },
+      { name: "Batı iç kesim", lat: 41.38, lon: 35.78 },
+      { name: "Ondokuzmayıs", lat: 41.38, lon: 36.05 },
+      { name: "Atakum", lat: 41.38, lon: 36.32 },
+      { name: "İlkadım", lat: 41.38, lon: 36.59 },
+      { name: "Terme", lat: 41.38, lon: 36.86 },
+      { name: "Vezirköprü yönü", lat: 41.21, lon: 35.78 },
+      { name: "Havza yönü", lat: 41.21, lon: 36.05 },
+      { name: "Canik", lat: 41.21, lon: 36.32 },
+      { name: "Tekkeköy", lat: 41.21, lon: 36.59 },
+      { name: "Çarşamba", lat: 41.21, lon: 36.86 },
+      { name: "Güneybatı", lat: 41.04, lon: 35.78 },
+      { name: "Ladik yönü", lat: 41.04, lon: 36.05 },
+      { name: "Güney merkez", lat: 41.04, lon: 36.32 },
+      { name: "Güneydoğu", lat: 41.04, lon: 36.59 },
+      { name: "Terme güneyi", lat: 41.04, lon: 36.86 },
     ];
     let cancelled = false;
     const loadSnow = async () => {
@@ -206,8 +220,8 @@ export default function RadarMap() {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
       const color = amount >= 1 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#a7b6c8";
       const circle = window.L.circle([place.lat, place.lon], {
-        radius: Math.max(400, Math.min(2600, 450 + amount * 1500)),
-        color, weight: 2, fillColor: color, fillOpacity: amount > 0 ? 0.36 : 0.07,
+        radius: 10500,
+        color, weight: amount > 0 ? 1.5 : 0.5, fillColor: color, fillOpacity: amount > 0 ? Math.min(0.62, 0.22 + amount * 0.12) : 0.015,
       });
       circle.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
       group.addLayer(circle);

@@ -269,6 +269,11 @@ export default function RadarMap() {
         <button onClick={() => setMode("rain")} style={modeButton(mode === "rain")}>🌧️ Yağmur radarı</button>
         <button onClick={() => setMode("snow")} style={modeButton(mode === "snow")}>❄️ Kar radarı</button>
       </div>
+      <div style={{ padding: "0 12px 10px", background: "rgba(8,20,36,.98)" }}>
+        <a href="/windy-map" style={{ display: "block", textAlign: "center", border: "1px solid rgba(56,169,239,.55)", borderRadius: 10, padding: "10px 12px", color: "#dff3ff", background: "rgba(22,120,189,.18)", textDecoration: "none", fontSize: 13, fontWeight: 800 }}>
+          🌬️ Windy haritasını aç · Ücretsiz test
+        </a>
+      </div>
       <div style={{ position: "relative" }}>
         <div ref={mapElement} style={{ height: 390, width: "100%", background: "#142b43" }} />
         <div style={{ position: "absolute", left: 12, top: 12, zIndex: 500, background: "rgba(5,16,31,.86)", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10, padding: "8px 11px", color: "#e8f5ff", fontSize: 12, fontWeight: 750, pointerEvents: "none" }}>

@@ -231,15 +231,17 @@ export default function RadarMap() {
     const group = window.L.layerGroup();
     places.forEach((place, index) => {
       const amount = snowValues[index]?.[snowPosition] ?? 0;
-      const color = amount >= 1 ? "#58c8ff" : amount > 0 ? "#9be6ff" : "#a7b6c8";
+      const hasSnow = amount > 0.05;
+      const color = amount >= 1 ? "#27b8ff" : hasSnow ? "#8bdcff" : "#8fa6bd";
       const circle = window.L.circle([place.lat, place.lon], {
-        radius: 10500,
-        color, weight: amount > 0 ? 1.5 : 0.5, fillColor: color, fillOpacity: amount > 0 ? Math.min(0.62, 0.22 + amount * 0.12) : 0.015,
+        radius: 12500,
+        color, weight: hasSnow ? 2.5 : 1.5, fillColor: color,
+        fillOpacity: hasSnow ? Math.min(0.68, 0.34 + amount * 0.12) : 0.20,
       });
       circle.bindPopup("<strong>" + place.name + "</strong><br/>Saatlik tahmini kar: " + amount.toFixed(1) + " cm");
       group.addLayer(circle);
       group.addLayer(window.L.circleMarker([place.lat, place.lon], {
-        radius: 5, color: "#fff", weight: 1, fillColor: color, fillOpacity: 1,
+        radius: hasSnow ? 8 : 6, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: 1,
       }).bindTooltip(place.name + ": " + amount.toFixed(1) + " cm"));
     });
     if (snowLayerRef.current) mapRef.current.removeLayer(snowLayerRef.current);
@@ -283,7 +285,7 @@ export default function RadarMap() {
           <strong>{snowUpdatedAt ? "Tahmin verisi alındı" : "Tahmin verisi bekleniyor"}</strong>
           <span style={{ marginLeft: "auto", color: "#83bce8" }}>{snowUpdatedAt ? new Date(snowUpdatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
         </div>
-        {snowStatus}<br/><strong>{snowValues.every(row => (row[snowPosition] ?? 0) <= 0) ? "Bu saatte ilçelerde kar yağışı beklenmiyor." : "Saatlik kar yağışı tahmini mevcut."}</strong><br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
+        {snowStatus}<br/><strong>{snowValues.every(row => (row[snowPosition] ?? 0) <= 0) ? "Bu saatte ilçelerde kar yağışı beklenmiyor." : "Saatlik kar yağışı tahmini mevcut."}</strong><br/>Seçili saat: <strong>{snowTimes[snowPosition]?.replace("T", " ") ?? "—"}</strong><br/>Harita renkleri: mavi = kar tahmini, gri = bu saatte kar beklenmiyor. Bu katman radar ölçümü değil, Open-Meteo model tahminidir.
         <input aria-label="Kar tahmini zaman çizelgesi" type="range" min={0} max={Math.max(0, snowTimes.length - 1)} value={Math.min(snowPosition, Math.max(0, snowTimes.length - 1))} onChange={e => { setPlaying(false); setSnowPosition(Number(e.target.value)); }} disabled={!snowTimes.length} style={{ width: "100%", accentColor: "#8bdcff", marginTop: 12 }} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
           <span>{snowTimes[0]?.slice(11,16) ?? "—"}</span><span>1 saatlik tahmin adımları</span><span>{snowTimes[snowTimes.length - 1]?.slice(11,16) ?? "—"}</span>
